@@ -95,3 +95,6 @@ npm start   # menjalankan: npx live-server .
 ```
 
 > Estimasi kalori hanya perkiraan kasar untuk simulasi, bukan rujukan medis.
+
+# Author 
+Created by Reuben Irniandi - 3002766194 " Hussfit: A workout tracker" "TPM BE Mini Project 1 — Reuben Irniandi (BE)"

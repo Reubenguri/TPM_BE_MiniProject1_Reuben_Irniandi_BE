@@ -1,0 +1,35 @@
+# ==========================================
+# 1. Dependensi
+# ==========================================
+node_modules/
+# Lockfile tidak diperlukan (proyek tanpa dependensi).
+# Hapus baris di bawah jika ingin lockfile ikut di-commit.
+/package-lock.json
+
+# ==========================================
+# 2. File Lingkungan & Kunci Rahasia (.env)
+# ==========================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+
+# ==========================================
+# 3. File Sistem Operasi (macOS & Windows)
+# ==========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# 4. Editor & Log
+# ==========================================
+.vscode/*
+!.vscode/settings.json
+.idea/
+*.log

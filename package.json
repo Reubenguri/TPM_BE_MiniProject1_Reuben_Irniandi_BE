@@ -1,0 +1,19 @@
+{
+  "name": "hussfit",
+  "version": "1.0.0",
+  "description": "Hussfit: A workout tracker (Log Fitness & Jadwal Latihan Rutin) — Vanilla JS ES Modules",
+  "private": true,
+  "type": "module",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "npx live-server ."
+  },
+  "keywords": [
+    "vanilla-js",
+    "es-modules",
+    "workout-tracker",
+    "gym"
+  ],
+  "author": "Reuben Irniandi",
+  "license": "ISC"
+}

@@ -1,9 +1,6 @@
 /**
- * render.js — SEMUA manipulasi DOM & pemasangan event listener ada di sini.
- * File ini SUDAH LENGKAP. app.js tinggal memanggil fungsi-fungsi yang di-export.
- *
- * Aturan keamanan: tidak ada innerHTML. Data pengguna hanya masuk lewat textContent
- * (melalui helper createElement) atau .value pada elemen form.
+ * render.js — Manipulasi DOM dan pemasangan event listener.
+ * Data pengguna hanya ditampilkan melalui textContent atau value (tanpa innerHTML).
  */
 
 import {
@@ -28,23 +25,16 @@ const SCHEDULE_TAGS = {
   upcoming: { label: 'Terjadwal', className: 'tag tag--upcoming' },
 };
 
-/** Shortcut querySelector. */
 const $ = (selector) => document.querySelector(selector);
-
-/** @returns {HTMLFormElement} */
 const getForm = () => $('#workout-form');
-
-/** @param {string} field */
 const getControl = (field) => getForm().elements.namedItem(field);
 
 let statusTimerId = null;
 
-/* =========================================================
-   FORM
-   ========================================================= */
+/* ---------- Form ---------- */
 
 /**
- * Membaca nilai form.
+ * Membaca nilai seluruh field form.
  * @returns {{ name: string, category: string, intensity: number | '', unit: string, date: string }}
  */
 export const getFormData = () => {
@@ -59,7 +49,7 @@ export const getFormData = () => {
 };
 
 /**
- * Menampilkan pesan error per field dan menandai input yang tidak valid.
+ * Menampilkan pesan error per field dan memfokuskan field pertama yang tidak valid.
  * @param {Record<string, string>} [errors={}]
  */
 export const showFieldErrors = (errors = {}) => {
@@ -79,20 +69,22 @@ export const showFieldErrors = (errors = {}) => {
   if (firstInvalid) getControl(firstInvalid)?.focus();
 };
 
-/** Menghapus semua pesan error di form. */
+/** Menghapus semua pesan error pada form. */
 export const clearFieldErrors = () => showFieldErrors({});
 
-/** @param {string} field */
+/**
+ * Menghapus pesan error satu field.
+ * @param {string} field
+ */
 const clearFieldError = (field) => {
   if (!FIELD_NAMES.includes(field)) return;
-  const errorEl = $(`#error-${field}`);
   const control = getControl(field);
-  if (errorEl) errorEl.textContent = '';
+  $(`#error-${field}`).textContent = '';
   control?.classList.remove('is-invalid');
   control?.setAttribute('aria-invalid', 'false');
 };
 
-/** Mengosongkan form, mengisi tanggal hari ini, dan keluar dari mode edit. */
+/** Mengosongkan form, mengisi tanggal hari ini, dan kembali ke mode tambah. */
 export const resetForm = () => {
   const form = getForm();
   form.reset();
@@ -106,8 +98,7 @@ export const resetForm = () => {
 };
 
 /**
- * Masuk ke mode edit: isi form dengan data latihan yang dipilih.
- * Jika `workout` null/undefined, form kembali ke mode tambah.
+ * Mengisi form dengan data latihan untuk mode edit; `null` mengembalikan ke mode tambah.
  * @param {import('../data/state.js').Workout | null | undefined} workout
  */
 export const setEditMode = (workout) => {
@@ -134,12 +125,10 @@ export const setEditMode = (workout) => {
   getControl('name').focus({ preventScroll: true });
 };
 
-/* =========================================================
-   LOADING & STATUS
-   ========================================================= */
+/* ---------- Loading & status ---------- */
 
 /**
- * Menampilkan/menyembunyikan indikator loading dan mengunci form + list.
+ * Menampilkan indikator loading serta mengunci form dan daftar selama proses async.
  * @param {boolean} isLoading
  * @param {string} [message=DEFAULT_LOADING_MESSAGE]
  */
@@ -169,19 +158,17 @@ export const showStatus = (message, type = 'success') => {
 };
 
 /**
- * Dialog konfirmasi hapus.
+ * Menampilkan dialog konfirmasi hapus.
  * @param {string} workoutName
  * @returns {boolean}
  */
 export const confirmDelete = (workoutName) =>
   window.confirm(`Hapus latihan "${workoutName}" dari log?`);
 
-/* =========================================================
-   LIST & SUMMARY
-   ========================================================= */
+/* ---------- Daftar & ringkasan ---------- */
 
 /**
- * Membuat satu <li> kartu latihan.
+ * Membuat elemen kartu untuk satu latihan.
  * @param {import('../data/state.js').Workout} workout
  * @param {boolean} isEditing
  * @returns {HTMLLIElement}
@@ -189,14 +176,15 @@ export const confirmDelete = (workoutName) =>
 const createWorkoutItem = (workout, isEditing) => {
   const { id, name, category, intensity, unit, date, calories } = workout;
   const schedule = SCHEDULE_TAGS[getScheduleStatus(date)];
+  const caloriesText = Number.isFinite(calories) ? `${formatNumber(calories)} kkal` : '— kkal';
 
+  // Seluruh teks dari input pengguna dimasukkan lewat textContent (via createElement).
   const head = createElement('div', { className: 'workout-head' }, [
     createElement('span', { className: 'badge', text: getCategoryLabel(category) }),
     createElement('h3', { className: 'workout-name', text: name }),
     createElement('span', { className: schedule.className, text: schedule.label }),
   ]);
 
-  const caloriesText = Number.isFinite(calories) ? `${formatNumber(calories)} kkal` : '— kkal';
   const meta = createElement('ul', { className: 'workout-meta' }, [
     createElement('li', { text: `📅 ${formatDate(date)}` }),
     createElement('li', { text: `🏋️ ${formatIntensity(intensity, unit)}` }),
@@ -218,16 +206,15 @@ const createWorkoutItem = (workout, isEditing) => {
     }),
   ]);
 
-  const item = createElement(
+  return createElement(
     'li',
     { className: `workout-item${isEditing ? ' is-editing' : ''}`, dataset: { id, category } },
     [createElement('div', {}, [head, meta]), actions],
   );
-  return item;
 };
 
 /**
- * Merender ulang seluruh daftar latihan (terbaru di atas).
+ * Merender ulang daftar latihan, diurutkan dari tanggal terbaru.
  * @param {import('../data/state.js').Workout[]} [workouts=[]]
  * @param {{ editingId?: string | null }} [options]
  */
@@ -237,6 +224,7 @@ export const renderWorkoutList = (workouts = [], { editingId = null } = {}) => {
 
   $('#empty-state').hidden = safeList.length > 0;
 
+  // DocumentFragment: semua kartu disusun dulu, lalu dipasang ke DOM sekali saja.
   const fragment = document.createDocumentFragment();
   sortByDate(safeList, 'desc').forEach((workout) => {
     fragment.appendChild(createWorkoutItem(workout, workout.id === editingId));
@@ -245,7 +233,7 @@ export const renderWorkoutList = (workouts = [], { editingId = null } = {}) => {
 };
 
 /**
- * Memperbarui kartu ringkasan (total sesi, total kalori, jumlah terjadwal).
+ * Memperbarui kartu ringkasan: total sesi, total kalori, dan jumlah latihan terjadwal.
  * @param {import('../data/state.js').Workout[]} [workouts=[]]
  */
 export const renderSummary = (workouts = []) => {
@@ -258,13 +246,10 @@ export const renderSummary = (workouts = []) => {
   $('#stat-upcoming').textContent = formatNumber(upcoming);
 };
 
-/* =========================================================
-   EVENT LISTENERS (dipanggil sekali dari app.js)
-   ========================================================= */
+/* ---------- Event listeners ---------- */
 
 /**
- * Memasang listener submit form. `handler` menerima data form yang sudah dibaca.
- * Juga menghapus pesan error suatu field begitu pengguna mengubahnya.
+ * Memasang listener submit form dan pembersih error per field saat diubah.
  * @param {(formData: ReturnType<typeof getFormData>) => void | Promise<void>} handler
  */
 export const bindFormSubmit = (handler) => {
@@ -289,12 +274,13 @@ export const bindCancelEdit = (handler) => {
 };
 
 /**
- * Event delegation untuk tombol Edit/Hapus di setiap kartu latihan.
+ * Memasang listener tombol Edit/Hapus pada daftar latihan.
  * @param {{ onEdit: (id: string) => void, onDelete: (id: string) => void }} handlers
  */
 export const bindListActions = ({ onEdit, onDelete }) => {
   const list = $('#workout-list');
 
+  // Event delegation: satu listener di <ul> menangani tombol pada semua kartu, termasuk yang baru dirender.
   list.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
     if (!button || !list.contains(button)) return;

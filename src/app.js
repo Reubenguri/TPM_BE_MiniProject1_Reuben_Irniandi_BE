@@ -1,14 +1,6 @@
 /**
- * app.js — Entry point utama. Menghubungkan UI (render.js), data (state.js),
- * dan proses async (asyncSim.js).
- *
- * ✅ Diimplementasikan oleh: Reuben Irniandi.
- *
- * Pembagian peran:
- *   - state.js   → CRUD array (tanpa DOM)
- *   - render.js  → semua urusan DOM & addEventListener
- *   - asyncSim.js→ delay 1.5 detik + kalkulasi kalori (try...catch)
- *   - app.js     → "dirigen": memanggil fungsi-fungsi di atas sesuai urutan
+ * app.js — Entry point aplikasi.
+ * Menghubungkan UI (render.js), data (state.js), dan proses async (asyncSim.js).
  */
 
 import {
@@ -34,57 +26,54 @@ import {
   confirmDelete,
 } from './ui/render.js';
 
-import { validateWorkout } from './utils/helpers.js';
+import { formatNumber, validateWorkout } from './utils/helpers.js';
 import { simulateCalorieCalcAndSave } from './utils/asyncSim.js';
 
-/**
- * ID latihan yang sedang diedit. `null` berarti form dalam mode "Tambah".
- * @type {string | null}
- */
+/** @type {string | null} ID latihan yang sedang diedit; `null` = mode tambah. */
 let editingId = null;
 
-/**
- * Menggambar ulang list + ringkasan dari data terbaru di state.
- * Dipanggil setiap kali data berubah (tambah / edit / hapus).
- */
+/** Merender ulang daftar latihan dan ringkasan dari state terbaru. */
 const refreshUI = () => {
   const workouts = getAllWorkouts();
   renderWorkoutList(workouts, { editingId });
   renderSummary(workouts);
 };
 
+/** Mengembalikan form ke mode tambah. */
+const exitEditMode = () => {
+  editingId = null;
+  resetForm();
+};
+
 /**
- * Handler submit form (Tambah & Edit memakai handler yang sama).
+ * Menangani submit form untuk mode tambah maupun edit.
  * @param {{ name: string, category: string, intensity: number | '', unit: string, date: string }} formData
  */
 const handleSubmit = async (formData) => {
-  // 1. Validasi; jika ada error, tampilkan dan hentikan proses (early return).
   const { isValid, errors } = validateWorkout(formData);
   if (!isValid) {
     showFieldErrors(errors);
     return;
   }
 
-  // 2. Bersihkan error lama dan tampilkan indikator loading.
   clearFieldErrors();
   setLoading(true);
 
-  // 3. Proses async: try (sukses), catch (gagal), finally (selalu dijalankan).
   try {
     const savedData = await simulateCalorieCalcAndSave(formData);
+    const action = editingId ? 'diperbarui' : 'ditambahkan';
+
     if (editingId) {
       updateWorkout(editingId, savedData);
-      showStatus(`Latihan diperbarui. Kalori: ${savedData.calories}`, 'success');
     } else {
       addWorkout(savedData);
-      showStatus(`Latihan ditambahkan. Kalori: ${savedData.calories}`, 'success');
     }
-    // Keluar dari mode edit, kosongkan form, dan render ulang.
-    editingId = null;
-    resetForm();
+
+    showStatus(`Latihan ${action}. Estimasi kalori: ${formatNumber(savedData.calories)} kkal`, 'success');
+    exitEditMode();
     refreshUI();
   } catch (error) {
-    // Form sengaja tidak direset agar pengguna bisa langsung mencoba lagi.
+    // Form tidak direset agar pengguna bisa langsung mencoba lagi.
     showStatus(`Gagal menyimpan: ${error.message}`, 'error');
   } finally {
     setLoading(false);
@@ -92,57 +81,45 @@ const handleSubmit = async (formData) => {
 };
 
 /**
- * Dipanggil saat tombol "Edit" pada sebuah kartu diklik.
+ * Memuat data latihan ke form untuk diedit.
  * @param {string} id
  */
 const handleEdit = (id) => {
   const workout = getWorkoutById(id);
   if (!workout) return;
+
   editingId = id;
   setEditMode(workout);
-  // Render ulang agar kartu yang sedang diedit ter-highlight.
   refreshUI();
 };
 
 /**
- * Dipanggil saat tombol "Hapus" pada sebuah kartu diklik.
+ * Menghapus latihan setelah konfirmasi pengguna.
  * @param {string} id
  */
 const handleDelete = (id) => {
   const workout = getWorkoutById(id);
-  if (!workout) return;
-  if (!confirmDelete(workout.name)) return;
+  if (!workout || !confirmDelete(workout.name)) return;
 
   deleteWorkout(id);
-
-  // Jika latihan yang dihapus sedang diedit, keluar dari mode edit.
-  if (id === editingId) {
-    editingId = null;
-    resetForm();
-  }
+  if (id === editingId) exitEditMode();
 
   showStatus('Latihan sudah dihapus.', 'success');
   refreshUI();
 };
 
-/** Dipanggil saat tombol "Batal Edit" diklik. */
+/** Membatalkan mode edit. */
 const handleCancelEdit = () => {
-  editingId = null;
-  resetForm();
+  exitEditMode();
   refreshUI();
 };
 
-/** Inisialisasi aplikasi — dijalankan sekali saat halaman dimuat. */
+/** Inisialisasi form, event listener, dan tampilan awal. */
 const init = () => {
-  // Form kosong + tanggal hari ini.
   resetForm();
-
-  // Pasang event listener. Handler dikirim TANPA "()" karena baru dijalankan saat event terjadi.
   bindFormSubmit(handleSubmit);
   bindCancelEdit(handleCancelEdit);
   bindListActions({ onEdit: handleEdit, onDelete: handleDelete });
-
-  // Tampilkan data awal.
   refreshUI();
 };
 

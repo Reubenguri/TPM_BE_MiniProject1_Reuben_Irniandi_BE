@@ -73,8 +73,7 @@ npm start   # menjalankan: npx live-server .
 ### Checklist konsep JavaScript yang dilatih
 - [x] ES Modules (`import` / `export`)
 - [x] Arrow function, template literal, destructuring, spread operator
-- [x] Array methods: `push`, `find`, `findIndex`, `filter` (di `state.js`)
-- [ ] Bonus: versi *immutable* `updateWorkout` memakai `map`
+- [x] Array methods: `push`, `map`, `filter`, `find`, `findIndex` (di `state.js`), `forEach` (di `render.js`)
 - [x] `Promise` + `setTimeout`
 - [x] `async` / `await` + `try...catch...finally`
 

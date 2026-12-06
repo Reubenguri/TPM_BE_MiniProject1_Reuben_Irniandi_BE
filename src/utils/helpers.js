@@ -1,9 +1,8 @@
 /**
- * helpers.js — Utilitas murni (pure functions) + helper DOM aman.
- * File ini SUDAH LENGKAP. Boleh dipakai langsung dari state.js, asyncSim.js, render.js, dan app.js.
+ * helpers.js — Konstanta, utilitas format, validasi, estimasi kalori,
+ * dan helper pembuatan elemen DOM yang aman.
  */
 
-/** Daftar kategori / target otot. Key = value di <select>, value = label tampilan. */
 export const CATEGORIES = Object.freeze({
   dada: 'Dada',
   punggung: 'Punggung',
@@ -12,35 +11,24 @@ export const CATEGORIES = Object.freeze({
   kardio: 'Kardio',
 });
 
-/** Satuan intensitas. */
 export const UNITS = Object.freeze({
   set: 'Set',
   repetisi: 'Repetisi',
   menit: 'Menit',
 });
 
-/** Batas nilai intensitas yang dianggap valid. */
 export const INTENSITY_LIMITS = Object.freeze({ min: 1, max: 1000 });
-
-/** Batas panjang nama latihan. */
 export const NAME_LIMITS = Object.freeze({ min: 2, max: 50 });
 
-/**
- * Estimasi kasar kalori per satuan intensitas (kkal), per kategori.
- * Angka ini hanya untuk simulasi, bukan rujukan medis.
- */
+/** Estimasi kasar kkal per satuan intensitas, per kategori (untuk simulasi). */
 const CALORIE_RATES = Object.freeze({
   menit: { dada: 6, punggung: 6, kaki: 7, lengan: 5, kardio: 10 },
   set: { dada: 9, punggung: 9, kaki: 12, lengan: 6, kardio: 15 },
   repetisi: { dada: 0.6, punggung: 0.6, kaki: 0.8, lengan: 0.4, kardio: 0.3 },
 });
 
-/* =========================================================
-   ID & tanggal
-   ========================================================= */
-
 /**
- * Membuat ID unik untuk setiap latihan.
+ * Membuat ID unik.
  * @returns {string}
  */
 export const generateId = () =>
@@ -48,25 +36,27 @@ export const generateId = () =>
   `wo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 /**
- * Tanggal hari ini (zona waktu lokal) dalam format "YYYY-MM-DD",
- * sama dengan format value dari <input type="date">.
+ * Tanggal hari ini (zona waktu lokal) dalam format "YYYY-MM-DD".
  * @returns {string}
  */
 export const todayISO = () => {
   const now = new Date();
-  const offsetMs = now.getTimezoneOffset() * 60_000;
+  // Koreksi offset zona waktu agar toISOString() tidak bergeser ke tanggal UTC.
+  const offsetMs = now.getTimezoneOffset() * 60000;
   return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
 };
 
 /**
- * Mengubah "YYYY-MM-DD" menjadi Date lokal (bukan UTC) agar tidak bergeser 1 hari.
+ * Mengubah "YYYY-MM-DD" menjadi objek Date lokal.
  * @param {string} iso
- * @returns {Date | null}
+ * @returns {Date | null} `null` jika format atau tanggal tidak valid.
  */
 export const parseISODate = (iso) => {
   if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+
   const [year, month, day] = iso.split('-').map(Number);
   const date = new Date(year, month - 1, day);
+  // Menolak tanggal yang "meluber", misalnya 2026-02-30 menjadi 2 Maret.
   const isSameDay =
     date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
   return isSameDay ? date : null;
@@ -79,7 +69,7 @@ export const parseISODate = (iso) => {
 export const isValidISODate = (iso) => parseISODate(iso) !== null;
 
 /**
- * Format tanggal untuk ditampilkan, contoh: "Jum, 4 Des 2026".
+ * Memformat tanggal untuk tampilan, contoh: "Jum, 4 Des 2026".
  * @param {string} iso
  * @returns {string}
  */
@@ -95,7 +85,7 @@ export const formatDate = (iso) => {
 };
 
 /**
- * Status jadwal relatif terhadap hari ini.
+ * Menentukan status jadwal relatif terhadap hari ini.
  * @param {string} iso
  * @returns {'done' | 'today' | 'upcoming'}
  */
@@ -105,40 +95,31 @@ export const getScheduleStatus = (iso) => {
   return iso > today ? 'upcoming' : 'done';
 };
 
-/* =========================================================
-   Format angka & teks
-   ========================================================= */
-
 /**
  * @param {number} value
- * @returns {string} contoh: 1.250
+ * @returns {string} Angka berformat lokal Indonesia, contoh: "1.250".
  */
 export const formatNumber = (value) => (Number(value) || 0).toLocaleString('id-ID');
 
 /**
  * @param {number} intensity
  * @param {string} unit
- * @returns {string} contoh: "4 set", "30 menit"
+ * @returns {string} Contoh: "4 set", "30 menit".
  */
 export const formatIntensity = (intensity, unit) =>
   `${formatNumber(intensity)} ${(UNITS[unit] ?? unit ?? '').toLowerCase()}`.trim();
 
 /**
  * @param {string} category
- * @returns {string}
+ * @returns {string} Label kategori untuk tampilan.
  */
 export const getCategoryLabel = (category) => CATEGORIES[category] ?? category ?? '-';
 
-/* =========================================================
-   Array helpers
-   ========================================================= */
-
 /**
- * Mengurutkan latihan berdasarkan tanggal TANPA mengubah array asli.
- * @template {{ date: string, createdAt?: number }} T
- * @param {T[]} list
+ * Mengurutkan latihan berdasarkan tanggal tanpa mengubah array asli.
+ * @param {Array<{ date: string, createdAt?: number }>} list
  * @param {'asc' | 'desc'} [order='desc']
- * @returns {T[]}
+ * @returns {Array<{ date: string, createdAt?: number }>}
  */
 export const sortByDate = (list, order = 'desc') => {
   const direction = order === 'asc' ? 1 : -1;
@@ -149,14 +130,10 @@ export const sortByDate = (list, order = 'desc') => {
   });
 };
 
-/* =========================================================
-   Validasi & kalkulasi
-   ========================================================= */
-
 /**
  * Memvalidasi data form latihan.
  * @param {{ name?: string, category?: string, intensity?: number | string, unit?: string, date?: string }} data
- * @returns {{ isValid: boolean, errors: Record<string, string> }}
+ * @returns {{ isValid: boolean, errors: Record<string, string> }} `errors` berisi pesan per nama field.
  */
 export const validateWorkout = ({ name = '', category = '', intensity, unit = '', date = '' } = {}) => {
   const errors = {};
@@ -170,6 +147,7 @@ export const validateWorkout = ({ name = '', category = '', intensity, unit = ''
     errors.name = `Nama latihan maksimal ${NAME_LIMITS.max} karakter.`;
   }
 
+  // Hanya menerima value yang terdaftar, sehingga value <select> yang dimanipulasi ditolak.
   if (!Object.hasOwn(CATEGORIES, category)) {
     errors.category = 'Pilih target otot / kategori.';
   }
@@ -199,8 +177,7 @@ export const validateWorkout = ({ name = '', category = '', intensity, unit = ''
 };
 
 /**
- * Estimasi kalori terbakar (kkal) berdasarkan kategori, intensitas, dan satuan.
- * Fungsi ini SINKRON — versi async (dengan delay 1.5 detik) dibuat di asyncSim.js.
+ * Menghitung estimasi kalori terbakar (kkal).
  * @param {{ category: string, intensity: number, unit: string }} workout
  * @returns {number}
  */
@@ -210,12 +187,8 @@ export const estimateCalories = ({ category, intensity, unit }) => {
   return Number.isFinite(total) ? Math.round(total) : 0;
 };
 
-/* =========================================================
-   DOM helper aman (anti-XSS: hanya textContent, tanpa innerHTML)
-   ========================================================= */
-
 /**
- * Membuat elemen DOM dengan aman.
+ * Membuat elemen DOM secara aman (anti-XSS) tanpa innerHTML.
  * @param {string} tag
  * @param {{ className?: string, text?: string | number, attrs?: Record<string, string | number | boolean>, dataset?: Record<string, string | number> }} [options]
  * @param {Node[]} [children]
@@ -225,10 +198,11 @@ export const createElement = (tag, { className, text, attrs = {}, dataset = {} }
   const element = document.createElement(tag);
 
   if (className) element.className = className;
+  // textContent memperlakukan input pengguna sebagai teks biasa, bukan HTML.
   if (text !== undefined && text !== null) element.textContent = String(text);
 
   Object.entries(attrs).forEach(([key, value]) => {
-    // Tolak atribut event handler (onclick, onerror, ...) sebagai lapisan pengaman tambahan.
+    // Atribut event handler (onclick, onerror, ...) ditolak untuk mencegah eksekusi script.
     if (/^on/i.test(key)) return;
     element.setAttribute(key, String(value));
   });
